@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Jueguitos cotecitapk</title>
+<style>
+  :root { --bg:#050505; --panel:#111; --border:#2a2622; --text:#d8d2c4; --rust:#8a1c1a; --muted:#777; }
+  * { box-sizing: border-box; }
+  html, body { margin:0; background:var(--bg); color:var(--text); font-family: Georgia, "Times New Roman", serif; min-height:100%; }
+  body { background: radial-gradient(ellipse at center, #111 0%, #050505 70%); }
+  header { text-align:center; padding: 48px 16px 24px; }
+  h1 { margin:0; font-size: clamp(28px, 7vw, 56px); letter-spacing: 0.08em; font-weight: normal; text-shadow: 0 0 12px #000; }
+  .sub { margin-top:8px; font-size:12px; letter-spacing:0.4em; color: var(--rust); text-transform:uppercase; }
+  main { max-width: 1200px; margin: 0 auto; padding: 16px 16px 64px; }
+  .grid { display:grid; grid-template-columns: repeat(2, 1fr); gap: 16px; }
+  @media (min-width: 720px) { .grid { grid-template-columns: repeat(3, 1fr); gap: 24px; } }
+  @media (min-width: 1040px) { .grid { grid-template-columns: repeat(4, 1fr); } }
+  a.card { display:block; text-decoration:none; color:inherit; background:var(--panel); border:1px solid var(--border);
+           transition: transform .2s, box-shadow .2s, border-color .2s; }
+  a.card:hover, a.card:focus-visible { transform: translateY(-3px); border-color: var(--rust); box-shadow: 0 0 18px rgba(138,28,26,.45); outline:none; }
+  .cover { aspect-ratio: 3 / 4; width:100%; background:#0a0a0a center/cover no-repeat; filter: contrast(1.05) brightness(.85); }
+  .name { padding: 10px 12px 12px; font-size: 14px; letter-spacing: .05em; }
+  .msg { text-align:center; color: var(--muted); margin-top: 48px; }
+  .fog { position: fixed; inset: 0; pointer-events:none; background: linear-gradient(transparent, rgba(0,0,0,.7)); }
+</style>
+</head>
+<body>
+<header>
+  <h1>Jueguitos cotecitapk</h1>
+  <div class="sub">— silent hill —</div>
+</header>
+<main>
+  <div id="grid" class="grid"></div>
+  <p id="msg" class="msg"></p>
+</main>
+<div class="fog"></div>
+
+<script>
+(function () {
+  const grid = document.getElementById("grid");
+  const msg = document.getElementById("msg");
+
+  function render(items) {
+    grid.innerHTML = "";
+    if (!items.length) { msg.textContent = "Todavía no hay juegos."; return; }
+    msg.textContent = "";
+    items.forEach(function (g) {
+      const a = document.createElement("a");
+      a.className = "card";
+      a.href = g.link;
+      a.target = "_blank";
+      a.rel = "noopener noreferrer";
+      const img = document.createElement("div");
+      img.className = "cover";
+      img.style.backgroundImage = "url('" + String(g.imagen).replace(/'/g, "%27") + "')";
+      const name = document.createElement("div");
+      name.className = "name";
+      name.textContent = g.titulo || "";
+      a.append(img, name);
+      grid.appendChild(a);
+    });
+  }
+
+  fetch("juegos.json", { cache: "no-store" })
+    .then(function (r) { if (!r.ok) throw new Error(); return r.json(); })
+    .then(render)
+    .catch(function () { msg.textContent = "No se pudo cargar la lista de juegos."; });
+})();
+</script>
+</body>
+</html>

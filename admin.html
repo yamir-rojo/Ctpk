@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Admin - Jueguitos</title>
+<style>
+  body { margin:0; background:#050505; color:#d8d2c4; font-family: Georgia, serif; padding:16px; }
+  h1 { font-weight: normal; letter-spacing: .08em; }
+  form { display:grid; gap:10px; max-width:480px; margin-bottom:16px; }
+  input, button { font: inherit; padding:10px; background:#111; color:#d8d2c4; border:1px solid #2a2622; }
+  button { cursor:pointer; background:#8a1c1a; border-color:#8a1c1a; }
+  textarea { width:100%; max-width:720px; height:260px; background:#111; color:#d8d2c4; border:1px solid #2a2622; font-family: monospace; padding:10px; }
+  .note { color:#888; font-size:14px; max-width:720px; }
+</style>
+</head>
+<body>
+<h1>Admin · Jueguitos</h1>
+<p class="note">Llena el formulario, pulsa "Añadir", y copia el texto de abajo dentro de <b>juegos.json</b>, reemplazando todo su contenido. Luego sube el archivo a GitHub.</p>
+
+<form id="addForm">
+  <input id="titulo" placeholder="Título del juego" required>
+  <input id="imagen" type="url" placeholder="URL de la carátula (imagen)" required>
+  <input id="link" type="url" placeholder="Link del juego" required>
+  <button type="submit">Añadir</button>
+</form>
+<textarea id="out" readonly></textarea>
+<p><button id="copy" type="button">Copiar JSON</button> <span id="status"></span></p>
+
+<script>
+(function () {
+  const $ = id => document.getElementById(id);
+  let juegos = [];
+
+  fetch("juegos.json", { cache: "no-store" })
+    .then(r => r.json())
+    .then(data => { juegos = data; show(); })
+    .catch(() => { show(); $("status").textContent = "No pude leer juegos.json; se empieza con lista vacía."; });
+
+  function show() { $("out").value = JSON.stringify(juegos, null, 2); }
+
+  $("addForm").onsubmit = function (e) {
+    e.preventDefault();
+    juegos.push({ titulo: $("titulo").value.trim(), imagen: $("imagen").value.trim(), link: $("link").value.trim() });
+    $("addForm").reset();
+    show();
+  };
+
+  $("copy").onclick = function () {
+    $("out").select();
+    navigator.clipboard.writeText($("out").value).then(
+      () => $("status").textContent = "Copiado.",
+      () => $("status").textContent = "Selecciónalo y cópialo a mano."
+    );
+  };
+})();
+</script>
+</body>
+</html>
