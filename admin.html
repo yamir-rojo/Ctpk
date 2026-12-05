@@ -7,52 +7,138 @@
 <style>
   body { margin:0; background:#050505; color:#d8d2c4; font-family: Georgia, serif; padding:16px; }
   h1 { font-weight: normal; letter-spacing: .08em; }
-  form { display:grid; gap:10px; max-width:480px; margin-bottom:16px; }
+  form { display:grid; gap:10px; max-width:480px; margin-bottom:24px; }
   input, button { font: inherit; padding:10px; background:#111; color:#d8d2c4; border:1px solid #2a2622; }
   button { cursor:pointer; background:#8a1c1a; border-color:#8a1c1a; }
-  textarea { width:100%; max-width:720px; height:260px; background:#111; color:#d8d2c4; border:1px solid #2a2622; font-family: monospace; padding:10px; }
+  button.del { background:#222; border-color:#444; }
+  .row { display:flex; justify-content:space-between; gap:8px; align-items:center; border-bottom:1px solid #2a2622; padding:8px 0; max-width:720px; }
+  .row small { color:#888; word-break: break-all; display:block; }
+  #status { color:#c9a36b; min-height:1.2em; margin:12px 0; }
   .note { color:#888; font-size:14px; max-width:720px; }
 </style>
 </head>
 <body>
 <h1>Admin · Jueguitos</h1>
-<p class="note">Llena el formulario, pulsa "Añadir", y copia el texto de abajo dentro de <b>juegos.json</b>, reemplazando todo su contenido. Luego sube el archivo a GitHub.</p>
 
-<form id="addForm">
-  <input id="titulo" placeholder="Título del juego" required>
-  <input id="imagen" type="url" placeholder="URL de la carátula (imagen)" required>
-  <input id="link" type="url" placeholder="Link del juego" required>
-  <button type="submit">Añadir</button>
-</form>
-<textarea id="out" readonly></textarea>
-<p><button id="copy" type="button">Copiar JSON</button> <span id="status"></span></p>
+<div id="setup">
+  <p class="note">Pega tu token de GitHub (solo acceso a <b>Contents</b> del repo <b>yamir-rojo/Ctpk</b>). Se guarda solo en este navegador.</p>
+  <form id="tokenForm">
+    <input id="token" type="password" placeholder="github_pat_..." required>
+    <button type="submit">Conectar</button>
+  </form>
+</div>
+
+<div id="panel" hidden>
+  <form id="addForm">
+    <input id="titulo" placeholder="Título del juego" required>
+    <input id="imagen" type="url" placeholder="URL de la carátula (imagen)" required>
+    <input id="link" type="url" placeholder="Link del juego" required>
+    <button type="submit">Añadir y publicar</button>
+  </form>
+  <div id="list"></div>
+  <p><button id="logout" type="button" class="del">Desconectar</button></p>
+</div>
+
+<p id="status"></p>
 
 <script>
 (function () {
+  const OWNER = "yamir-rojo", REPO = "Ctpk", FILE = "juegos.json", BRANCH = "main";
+  const API = "https://api.github.com/repos/" + OWNER + "/" + REPO + "/contents/" + FILE;
   const $ = id => document.getElementById(id);
+  const say = msg => { $("status").textContent = msg || ""; };
+
+  let token = localStorage.getItem("ctpk_token") || "";
   let juegos = [];
+  let sha = null;
 
-  fetch("juegos.json", { cache: "no-store" })
-    .then(r => r.json())
-    .then(data => { juegos = data; show(); })
-    .catch(() => { show(); $("status").textContent = "No pude leer juegos.json; se empieza con lista vacía."; });
+  function b64decode(b64) {
+    const bin = atob(b64.replace(/\n/g, ""));
+    const bytes = Uint8Array.from(bin, c => c.charCodeAt(0));
+    return new TextDecoder().decode(bytes);
+  }
+  function b64encode(text) {
+    const bytes = new TextEncoder().encode(text);
+    let bin = ""; bytes.forEach(b => bin += String.fromCharCode(b));
+    return btoa(bin);
+  }
+  function gh(opts) {
+    return fetch(API, Object.assign({ headers: {
+      "Authorization": "Bearer " + token,
+      "Accept": "application/vnd.github+json"
+    }}, opts)).then(r => {
+      if (r.status === 401 || r.status === 403) throw new Error("Token inválido o sin permiso de escritura");
+      if (!r.ok) throw new Error("GitHub respondió " + r.status);
+      return r.json();
+    });
+  }
 
-  function show() { $("out").value = JSON.stringify(juegos, null, 2); }
+  function load() {
+    say("Cargando lista…");
+    return gh({ method: "GET", cache: "no-store" }).then(data => {
+      sha = data.sha;
+      juegos = JSON.parse(b64decode(data.content));
+      draw(); say("");
+    });
+  }
+
+  function save(message) {
+    const body = { message: message, content: b64encode(JSON.stringify(juegos, null, 2) + "\n"), sha: sha, branch: BRANCH };
+    return gh({ method: "PUT", body: JSON.stringify(body), headers: {
+      "Authorization": "Bearer " + token, "Accept": "application/vnd.github+json", "Content-Type": "application/json"
+    }}).then(res => { sha = res.content.sha; });
+  }
+
+  function draw() {
+    const list = $("list"); list.innerHTML = "";
+    juegos.forEach((g, i) => {
+      const row = document.createElement("div"); row.className = "row";
+      const info = document.createElement("div");
+      info.textContent = g.titulo;
+      const small = document.createElement("small"); small.textContent = g.link;
+      info.appendChild(small);
+      const del = document.createElement("button"); del.className = "del"; del.textContent = "Borrar";
+      del.onclick = () => {
+        if (!confirm("¿Borrar " + g.titulo + "?")) return;
+        juegos.splice(i, 1);
+        say("Publicando cambio…");
+        save("Quitar juego: " + g.titulo).then(() => { draw(); say("Listo. Tarda ~1 min en verse en la página."); })
+          .catch(e => { say("Error: " + e.message); load(); });
+      };
+      row.append(info, del); list.appendChild(row);
+    });
+  }
+
+  function showPanel(on) {
+    $("setup").hidden = on; $("panel").hidden = !on;
+  }
+
+  $("tokenForm").onsubmit = function (e) {
+    e.preventDefault();
+    token = $("token").value.trim();
+    localStorage.setItem("ctpk_token", token);
+    load().then(() => showPanel(true)).catch(err => {
+      localStorage.removeItem("ctpk_token"); token = ""; say("Error: " + err.message);
+    });
+  };
 
   $("addForm").onsubmit = function (e) {
     e.preventDefault();
-    juegos.push({ titulo: $("titulo").value.trim(), imagen: $("imagen").value.trim(), link: $("link").value.trim() });
-    $("addForm").reset();
-    show();
+    const nuevo = { titulo: $("titulo").value.trim(), imagen: $("imagen").value.trim(), link: $("link").value.trim() };
+    juegos.push(nuevo);
+    say("Publicando…");
+    save("Añadir juego: " + nuevo.titulo).then(() => {
+      $("addForm").reset(); draw(); say("Listo. Tarda ~1 min en verse en la página.");
+    }).catch(err => {
+      juegos.pop(); say("Error: " + err.message); load();
+    });
   };
 
-  $("copy").onclick = function () {
-    $("out").select();
-    navigator.clipboard.writeText($("out").value).then(
-      () => $("status").textContent = "Copiado.",
-      () => $("status").textContent = "Selecciónalo y cópialo a mano."
-    );
+  $("logout").onclick = function () {
+    localStorage.removeItem("ctpk_token"); token = ""; showPanel(false); say("");
   };
+
+  if (token) load().then(() => showPanel(true)).catch(() => showPanel(false));
 })();
 </script>
 </body>
