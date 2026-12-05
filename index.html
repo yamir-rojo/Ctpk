@@ -23,9 +23,15 @@
   .name { padding: 10px 12px 12px; font-size: 14px; letter-spacing: .05em; }
   .msg { text-align:center; color: var(--muted); margin-top: 48px; }
   .fog { position: fixed; inset: 0; pointer-events:none; background: linear-gradient(transparent, rgba(0,0,0,.7)); }
+  .collage { position: fixed; inset: 0; z-index: -2; overflow: hidden; pointer-events: none; }
+  .collage img { position: absolute; width: 280px; height: auto; opacity: .55; filter: grayscale(.4) contrast(1.1); }
+  .veil { position: fixed; inset: 0; z-index: -1; background: rgba(0,0,0,.72); pointer-events: none; }
+  main, header { position: relative; z-index: 1; }
 </style>
 </head>
 <body>
+<div class="collage" id="collage"></div>
+<div class="veil"></div>
 <header>
   <h1>Jueguitos cotecitapk</h1>
 </header>
@@ -39,6 +45,18 @@
 (function () {
   const grid = document.getElementById("grid");
   const msg = document.getElementById("msg");
+
+  // Fondo: collage de pingus (fotos en images/pingu-1..10.jpg), en posiciones fijas.
+  const collage = document.getElementById("collage");
+  for (let i = 0; i < 20; i++) {
+    const img = document.createElement("img");
+    img.src = "images/pingu-" + ((i % 10) + 1) + ".jpg";
+    img.alt = "";
+    img.style.left = ((i * 37) % 100) + "%";
+    img.style.top = ((i * 53) % 100) + "%";
+    img.style.transform = "rotate(" + (((i * 23) % 60) - 30) + "deg)";
+    collage.appendChild(img);
+  }
 
   function render(items) {
     grid.innerHTML = "";
