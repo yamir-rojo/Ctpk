@@ -24,8 +24,9 @@
   .msg { text-align:center; color: var(--muted); margin-top: 48px; }
   .collage { position: fixed; top: 0; left: 0; width: 100%; height: 100vh; height: 100lvh; z-index: -1; overflow: hidden; pointer-events: none;
              filter: blur(2px); transform: scale(1.06);
-             display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); grid-auto-rows: 130px; align-content: start; }
-  .collage img { width: 100%; height: 100%; object-fit: cover; display: block; }
+             display: flex; align-items: flex-start; }
+  .collage div { flex: 1; min-width: 0; }
+  .collage img { width: 100%; height: auto; display: block; }
   h1 { text-shadow: 0 2px 4px #000, 0 0 12px #000, 0 0 24px #000; }
   main, header { position: relative; z-index: 1; }
 </style>
@@ -45,14 +46,33 @@
   const grid = document.getElementById("grid");
   const msg = document.getElementById("msg");
 
-  // Fondo: collage de pingus pegados (images/pingu-1..10.jpg), suficiente para cubrir pantallas grandes.
+  // Fondo: collage tipo mosaico. Cada pingu mantiene su forma (sin recortes) y las columnas llenan toda la pantalla.
   const collage = document.getElementById("collage");
-  for (let i = 0; i < 200; i++) {
-    const img = document.createElement("img");
-    img.src = "images/pingu-" + (((i * 3) % 10) + 1) + ".jpg";
-    img.alt = "";
-    collage.appendChild(img);
+  const pingus = [[1,178,178],[2,179,144],[3,178,175],[4,178,155],[5,178,178],[6,178,178],[7,179,170],[8,178,172],[9,178,178],[10,178,177],[11,179,178],[12,178,178],[13,179,178],[14,178,191],[16,177,178],[17,179,278],[18,178,178],[19,178,160],[20,178,178],[21,178,178],[22,178,178],[23,178,177],[24,178,163],[25,179,187],[26,178,178],[28,178,171],[29,178,179],[30,178,179],[31,178,166],[32,177,178],[33,179,137],[34,178,178],[35,178,173],[36,178,178],[37,179,178],[39,177,321],[40,177,131],[41,177,167],[43,177,177],[44,178,177],[45,177,177],[46,177,178],[47,176,254],[48,177,159],[49,177,146],[50,164,149],[51,177,177],[52,177,247],[53,177,221],[54,177,177],[55,177,148],[56,177,154],[57,177,178],[58,177,177],[59,177,266],[60,177,153],[61,177,178],[62,177,177],[63,177,170],[65,177,172],[66,175,130]];  // [numero, ancho, alto]
+  let anchoPrevio = 0;
+  function armarFondo() {
+    if (window.innerWidth === anchoPrevio) return;
+    anchoPrevio = window.innerWidth;
+    collage.innerHTML = "";
+    const columnas = Math.max(3, Math.ceil(anchoPrevio / 170));
+    const ancho = anchoPrevio * 1.06 / columnas;
+    const alto = Math.max(window.innerHeight, screen.height) * 1.2;
+    let n = 0;
+    for (let c = 0; c < columnas; c++) {
+      const col = document.createElement("div");
+      for (let y = 0; y < alto; n++) {
+        const p = pingus[(n * 17) % pingus.length];
+        const img = document.createElement("img");
+        img.src = "images/fondo/p" + p[0] + ".jpg";
+        img.width = p[1]; img.height = p[2]; img.alt = "";
+        col.appendChild(img);
+        y += ancho * p[2] / p[1];
+      }
+      collage.appendChild(col);
+    }
   }
+  armarFondo();
+  window.addEventListener("resize", armarFondo);
 
   function render(items) {
     grid.innerHTML = "";
