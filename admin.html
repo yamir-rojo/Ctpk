@@ -36,6 +36,7 @@
 <div id="panel" hidden>
   <form id="addForm">
     <input id="titulo" placeholder="Título del juego" required>
+    <input id="busqueda" type="search" placeholder="Buscar carátula (nombre del juego)">
     <button id="buscar" type="button" class="del">Buscar carátulas</button>
     <div id="covers"></div>
     <input id="imagen" type="url" placeholder="Carátula elegida (o pega una URL)" required>
@@ -150,7 +151,7 @@
   }
   let ultima = "";
   function buscar() {
-    const q = $("titulo").value.replace(/(port|pc|apk|android|full|mod)/gi, " ").replace(/s+/g, " ").trim();
+    const q = $("busqueda").value.replace(/(port|pc|apk|android|full|mod)/gi, " ").replace(/s+/g, " ").trim();
     if (!q || q === ultima) return;
     ultima = q;
     $("imagen").value = ""; $("covers").innerHTML = ""; say("Buscando carátulas…");
@@ -173,7 +174,8 @@
     }).catch(() => { ultima = ""; say("No se pudo buscar. Intenta de nuevo."); });
   }
   $("buscar").onclick = () => { ultima = ""; buscar(); };
-  $("titulo").onchange = buscar;
+  // Enter en el buscador busca, sin publicar el juego.
+  $("busqueda").onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); ultima = ""; buscar(); } };
 
   $("tokenForm").onsubmit = function (e) {
     e.preventDefault();
