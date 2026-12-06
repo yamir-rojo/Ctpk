@@ -13,6 +13,11 @@
   button.del { background:#222; border-color:#444; }
   .row { display:flex; justify-content:space-between; gap:8px; align-items:center; border-bottom:1px solid #2a2622; padding:8px 0; max-width:720px; }
   .row small { color:#888; word-break: break-all; display:block; }
+  #covers { display:grid; grid-template-columns:repeat(auto-fill,minmax(100px,1fr)); gap:8px; max-width:480px; }
+  #covers button { padding:0; background:#111; border:3px solid transparent; font-size:12px; }
+  #covers button.sel { border-color:#d8d2c4; }
+  #covers img { width:100%; aspect-ratio:3/4; object-fit:contain; display:block; }
+  #covers span { display:block; padding:4px; }
   #status { color:#c9a36b; min-height:1.2em; margin:12px 0; }
   .note { color:#888; font-size:14px; max-width:720px; }
 </style>
@@ -31,7 +36,9 @@
 <div id="panel" hidden>
   <form id="addForm">
     <input id="titulo" placeholder="Título del juego" required>
-    <input id="imagen" type="url" placeholder="URL de la carátula (imagen)" required>
+    <button id="buscar" type="button" class="del">Buscar carátulas</button>
+    <div id="covers"></div>
+    <input id="imagen" type="url" placeholder="Carátula elegida (o pega una URL)" required>
     <input id="link" type="url" placeholder="Link del juego" required>
     <button type="submit">Añadir y publicar</button>
   </form>
@@ -113,6 +120,42 @@
     $("setup").hidden = on; $("panel").hidden = !on;
   }
 
+  // Carátulas: se buscan en Wikipedia (sin clave). Primero en inglés, luego en español.
+  function wiki(lang, q) {
+    const url = "https://" + lang + ".wikipedia.org/w/api.php?action=query&format=json&origin=*" +
+      "&generator=search&gsrlimit=20&gsrsearch=" + encodeURIComponent(q) +
+      "&prop=pageimages&piprop=thumbnail&pithumbsize=600&pilimit=20&pilicense=any";
+    return fetch(url).then(r => r.json()).then(d => Object.values((d.query || {}).pages || {})
+      .sort((a, b) => a.index - b.index).filter(p => p.thumbnail)
+      .map(p => ({ nombre: p.title, src: p.thumbnail.source })));
+  }
+  let ultima = "";
+  function buscar() {
+    const q = $("titulo").value.replace(/(port|pc|apk|android|full|mod)/gi, " ").replace(/s+/g, " ").trim();
+    if (!q || q === ultima) return;
+    ultima = q;
+    $("imagen").value = ""; $("covers").innerHTML = ""; say("Buscando carátulas…");
+    Promise.all([wiki("en", q + " video game"), wiki("es", q + " videojuego")]).then(([en, es]) => {
+      if (q !== ultima) return;
+      const vistas = new Set();
+      const res = en.concat(es).filter(c => !vistas.has(c.src) && vistas.add(c.src)).slice(0, 10);
+      say(res.length ? "Toca la carátula que quieras." : "No encontré imágenes. Pega una URL.");
+      res.forEach(c => {
+        const b = document.createElement("button"); b.type = "button";
+        const img = document.createElement("img"); img.src = c.src; img.alt = c.nombre;
+        const t = document.createElement("span"); t.textContent = c.nombre;
+        b.append(img, t);
+        b.onclick = () => {
+          $("covers").querySelectorAll("button").forEach(x => x.classList.remove("sel"));
+          b.classList.add("sel"); $("imagen").value = c.src;
+        };
+        $("covers").appendChild(b);
+      });
+    }).catch(() => { ultima = ""; say("No se pudo buscar. Intenta de nuevo."); });
+  }
+  $("buscar").onclick = () => { ultima = ""; buscar(); };
+  $("titulo").onchange = buscar;
+
   $("tokenForm").onsubmit = function (e) {
     e.preventDefault();
     token = $("token").value.trim();
@@ -128,7 +171,7 @@
     juegos.push(nuevo);
     say("Publicando…");
     save("Añadir juego: " + nuevo.titulo).then(() => {
-      $("addForm").reset(); draw(); say("Listo. Tarda ~1 min en verse en la página.");
+      $("addForm").reset(); $("covers").innerHTML = ""; ultima = ""; draw(); say("Listo. Tarda ~1 min en verse en la página.");
     }).catch(err => {
       juegos.pop(); say("Error: " + err.message); load();
     });
